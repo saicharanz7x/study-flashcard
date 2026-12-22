@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Study flashcards</title>
+<meta name="claude:search" content="A flashcard study app where you flip index cards to reveal answers, move between them, and add, edit or delete your own cards. Styled like a ruled index card.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dfe7ea;--card:#fff;--ink:#17262e;--soft:#566a74;--line:#c9dbe4;--red:#c8434f;--btn:#1f5f7a;--on:#fff;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121c22;--card:#1d2b33;--ink:#e8f0f3;--soft:#9db1bb;--line:#31454f;--red:#e8747e;--btn:#7cc0db;--on:#0e1a20;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#121c22;--card:#1d2b33;--ink:#e8f0f3;--soft:#9db1bb;--line:#31454f;--red:#e8747e;--btn:#7cc0db;--on:#0e1a20;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Atkinson Hyperlegible',system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1.5rem 1rem}
+h1{font-size:1.5rem;margin:0 0 1rem}
+h2{font-size:1.1rem;margin:2rem 0 .5rem}
+.card{background:var(--card) repeating-linear-gradient(transparent 0 31px,var(--line) 31px 32px);border-radius:6px;min-height:16rem;padding:0 1.25rem 1.25rem;box-shadow:0 3px 12px #0002;display:flex;flex-direction:column}
+.head{border-bottom:2px solid var(--red);padding:.75rem 0;color:var(--soft);display:flex;justify-content:space-between}
+#text{flex:1;display:grid;place-items:center;text-align:center;font-size:1.4rem;white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem 0}
+button{font:inherit;cursor:pointer;border:1px solid var(--btn);background:var(--card);color:var(--btn);border-radius:6px;padding:.55rem 1rem}
+button.main{background:var(--btn);color:var(--on);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:.5rem;margin-top:.75rem}
+.row>button{flex:1}
+label{display:block;margin-top:.5rem}
+textarea{width:100%;font:inherit;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);resize:vertical}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;gap:.5rem;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--soft)}
+li span{flex:1;cursor:pointer;overflow-wrap:anywhere}
+li.on span{font-weight:700}
+li button{padding:.25rem .6rem}
+</style>
+<main>
+<h1>Study flashcards</h1>
+<div class="card">
+<div class="head"><span id="side"></span><span id="count"></span></div>
+<div id="text" aria-live="polite"></div>
+<button class="main" id="flip">Show Answer</button>
+</div>
+<div class="row"><button id="prev">Previous</button><button id="next">Next</button></div>
+<h2 id="formTitle">Add a card</h2>
+<label for="q">Question</label><textarea id="q" rows="2"></textarea>
+<label for="a">Answer</label><textarea id="a" rows="2"></textarea>
+<div class="row"><button class="main" id="save">Add card</button><button id="cancel" hidden>Cancel</button></div>
+<h2>Your cards</h2>
+<ul id="list"></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let cards=[{q:'What is the powerhouse of the cell?',a:'The mitochondrion'},{q:'What is 7 × 8?',a:'56'},{q:'What is the capital of Japan?',a:'Tokyo'}];
+try{const s=JSON.parse(localStorage.getItem('cards'));if(Array.isArray(s))cards=s}catch(e){}
+let i=0,shown=false,edit=-1,armed=-1;
+const store=()=>{try{localStorage.setItem('cards',JSON.stringify(cards))}catch(e){}};
+function render(){
+  const c=cards[i];
+  $('side').textContent=c?(shown?'Answer':'Question'):'';
+  $('count').textContent=c?`${i+1} of ${cards.length}`:'';
+  $('text').textContent=c?(shown?c.a:c.q):'No cards yet. Add one below.';
+  $('flip').textContent=shown?'Show Question':'Show Answer';
+  $('flip').disabled=!c;
+  $('prev').disabled=i<=0;
+  $('next').disabled=i>=cards.length-1;
+  $('formTitle').textContent=edit<0?'Add a card':'Edit card';
+  $('save').textContent=edit<0?'Add card':'Save changes';
+  $('cancel').hidden=edit<0;
+  $('list').replaceChildren(...cards.map((c,n)=>{
+    const li=document.createElement('li');if(n===i)li.className='on';
+    const s=document.createElement('span');s.textContent=c.q;s.onclick=()=>go(n);
+    const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b};
+    li.append(s,btn('Edit',()=>{edit=n;armed=-1;$('q').value=c.q;$('a').value=c.a;render();$('q').focus()}),
+      btn(armed===n?'Confirm delete':'Delete',()=>remove(n)));
+    return li}));
+}
+function go(n){i=n;shown=false;armed=-1;render()}
+function reset(){edit=-1;$('q').value=$('a').value=''}
+function remove(n){
+  if(armed!==n){armed=n;return render()}
+  cards.splice(n,1);
+  if(edit===n)reset();else if(edit>n)edit--;
+  if(n<i)i--;
+  store();go(Math.max(0,Math.min(i,cards.length-1)));
+}
+$('flip').onclick=()=>{shown=!shown;render()};
+$('prev').onclick=()=>go(i-1);
+$('next').onclick=()=>go(i+1);
+$('cancel').onclick=()=>{reset();render()};
+$('save').onclick=()=>{
+  const q=$('q').value.trim(),a=$('a').value.trim();
+  if(!q||!a)return $(q?'a':'q').focus();
+  if(edit<0){cards.push({q,a});i=cards.length-1}else{cards[edit]={q,a};i=edit}
+  reset();store();go(i);
+};
+render();
+</script>
+</html>
